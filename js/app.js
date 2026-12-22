@@ -3,6 +3,7 @@ import { FirebaseStore, account } from './firebase-store.js';
 import { PROVIDERS } from './defaults.js';
 import { getSettings, saveSettings } from './settings.js';
 import { convertRecipe, testProvider } from './ai.js';
+import { mentionFinder } from './mentions.js';
 import { fetchRecipePage, resizeImage, fileToDataUrl, makeThumbnail, fileToText } from './importers.js';
 
 const app = document.getElementById('app');
@@ -195,13 +196,54 @@ async function viewCategory(id) {
     <a class="fab" href="#/add${cat ? `?cat=${esc(cat.id)}` : ''}" aria-label="Add recipe">＋</a>`;
 }
 
-function groupsHtml(groups, kind) {
+/** Step text with each ingredient it mentions made tappable. */
+function stepHtml(text, mentions) {
+  let at = 0;
+  let html = '';
+  for (const { start, end, ingredients } of mentions) {
+    const note = ingredients.map((x) => (ingredients.length > 1 && x.group ? `${x.text} (${x.group})` : x.text)).join('\n');
+    html += `${esc(text.slice(at, start))}<span class="mention" role="button" tabindex="0" data-note="${esc(note)}">${esc(text.slice(start, end))}</span>`;
+    at = end;
+  }
+  return html + esc(text.slice(at));
+}
+
+let hideNote = () => {};
+/** Shows an ingredient's line just above its mention for a moment. */
+function showNote(mention) {
+  hideNote();
+  const el = document.createElement('div');
+  el.className = 'mention-note';
+  el.setAttribute('role', 'status');
+  el.textContent = mention.dataset.note;
+  document.body.appendChild(el);
+  const at = mention.getClientRects()[0];
+  const left = Math.min(Math.max(at.left + at.width / 2 - el.offsetWidth / 2, 8), document.documentElement.clientWidth - el.offsetWidth - 8);
+  const above = at.top - el.offsetHeight - 8;
+  const top = above > 60 ? above : mention.getBoundingClientRect().bottom + 8; // 60: clear of the title bar
+  el.style.left = `${left}px`;
+  el.style.top = `${top}px`;
+  mention.classList.add('open');
+  const timer = setTimeout(() => hideNote(), 2500);
+  const events = ['pointerdown', 'scroll', 'hashchange'];
+  const hide = () => {
+    clearTimeout(timer);
+    el.remove();
+    mention.classList.remove('open');
+    events.forEach((t) => window.removeEventListener(t, hide));
+    hideNote = () => {};
+  };
+  events.forEach((t) => window.addEventListener(t, hide, { passive: true }));
+  hideNote = hide;
+}
+
+function groupsHtml(groups, kind, findMentions = () => []) {
   let n = 0;
   return groups.map((g) => `
     ${g.group ? `<h3 class="group">${esc(g.group)}</h3>` : ''}
     ${kind === 'ingredients'
       ? `<ul class="ingredients">${g.items.map((it) => `<li><label><input type="checkbox"><span>${esc(it)}</span></label></li>`).join('')}</ul>`
-      : `<ol class="steps">${g.items.map((it) => `<li data-n="${++n}">${esc(it)}</li>`).join('')}</ol>`}
+      : `<ol class="steps">${g.items.map((it) => `<li data-n="${++n}">${stepHtml(it, findMentions(it, g.group))}</li>`).join('')}</ol>`}
   `).join('');
 }
 
@@ -233,7 +275,7 @@ async function viewRecipe(id) {
       ${r.ingredients?.length ? groupsHtml(r.ingredients, 'ingredients') : '<p class="muted">None listed.</p>'}
 
       <h2 class="section">Steps</h2>
-      ${r.steps?.length ? groupsHtml(r.steps, 'steps') : '<p class="muted">None listed.</p>'}
+      ${r.steps?.length ? groupsHtml(r.steps, 'steps', mentionFinder(r.ingredients)) : '<p class="muted">None listed.</p>'}
 
       ${r.notes?.length ? `<h2 class="section">Notes</h2><ul class="notes">${r.notes.map((n) => `<li>${esc(n)}</li>`).join('')}</ul>` : ''}
 
@@ -241,6 +283,11 @@ async function viewRecipe(id) {
       <button class="btn danger block" data-act="delete">Delete recipe</button>
     </main>`;
 
+  $$('.mention').forEach((m) => {
+    // Stops the tap from also marking the step done.
+    m.addEventListener('click', (e) => { e.stopPropagation(); showNote(m); });
+    m.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); showNote(m); } });
+  });
   $$('.steps li').forEach((li) => li.addEventListener('click', () => li.classList.toggle('done')));
   $('.recipe').addEventListener('click', async (e) => {
     const act = e.target.closest('[data-act]')?.dataset.act;

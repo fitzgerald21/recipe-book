@@ -13,6 +13,7 @@ const FILES = [
   'js/firebase-config.js',
   'js/firebase-store.js',
   'js/importers.js',
+  'js/mentions.js',
   'js/settings.js',
   'js/store.js',
   'manifest.webmanifest',

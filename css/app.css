@@ -145,6 +145,10 @@ a { color: var(--accent); text-decoration: none; }
 .steps li.done { opacity: .45; }
 .steps li.done::before { content: "✓"; }
 
+.mention { color: var(--accent); font-weight: 600; text-decoration: underline dotted; text-underline-offset: 3px; cursor: pointer; border-radius: 4px; -webkit-tap-highlight-color: transparent; }
+.mention.open { background: var(--surface-2); }
+.mention-note { position: fixed; z-index: 50; width: max-content; max-width: min(300px, calc(100vw - 16px)); padding: 8px 12px; border-radius: 10px; background: var(--text); color: var(--bg); font-size: 15px; line-height: 1.35; white-space: pre-line; overflow-wrap: anywhere; box-shadow: 0 4px 16px rgba(0, 0, 0, .25); pointer-events: none; }
+
 .notes { padding-left: 20px; margin: 0; }
 .notes li { margin-bottom: 6px; }
 .source { color: var(--muted); font-size: 15px; margin-top: 20px; }
