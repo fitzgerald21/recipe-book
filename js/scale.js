@@ -51,7 +51,7 @@ function handier(n, unit) {
 const LONG_UNIT = /^(cup|tablespoon|teaspoon|ounce|pound|kilogram|gram|liter|litre|milliliter|millilitre|quart|pint|gallon)s?$/i;
 const pluralUnit = (unit, n) => (LONG_UNIT.test(unit) ? unit.replace(/s$/i, '') + (n > 1.01 ? 's' : '') : unit);
 
-const NOUNS = 'clove|can|tin|jar|package|packet|box|bag|bottle|block|stick|slice|sprig|pinch|dash|bunch|stalk|rib|head|strip|piece|handful|egg|white|yolk|onion|shallot|lemon|lime|orange|apple|banana|avocado|carrot|tomato|potato|cucumber|jalapeno|jalapeño|pepper|chili|chile|breast|thigh|fillet|leaf|loaf|scoop|knob|cookie|roll|serving|batch|recipe|cup|tablespoon|teaspoon';
+const NOUNS = 'clove|can|tin|jar|package|packet|box|bag|bottle|block|stick|slice|sprig|pinch|dash|bunch|stalk|rib|head|strip|piece|handful|egg|(?<=egg\\s)white|(?<=egg\\s)yolk|onion|shallot|lemon|lime|orange|apple|banana|avocado|carrot|tomato|potato|cucumber|jalapeno|jalapeño|pepper|chili|chile|breast|thigh|fillet|leaf|loaf|scoop|knob|cookie|roll|serving|batch|recipe|cup|tablespoon|teaspoon';
 const NOUN = new RegExp(`^((?:\\s+(?:\\([^)]*\\)|[\\p{L}-]+)){0,3}?\\s+)(${NOUNS}|leaves|loaves)(e?s)?(?![\\p{L}-])(?!\\s+(?:white|yolk|bell|pepper|juice|zest|leaf|leaves|clove|noodle|peel|breast|thigh|powder|slice|paste|sauce)s?\\b)`, 'iu');
 
 /** "1 egg" doubled is "2 eggs". */
@@ -185,12 +185,21 @@ export function scaleStep(step, mentions, factor) {
   for (const { start, end, ingredients } of mentions) {
     // "soy sauce (2 tablespoons)"
     const inside = /^\s*\(([^()]*)\)/.exec(step.slice(end));
-    if (inside && shareOf(inside[1], ingredients)) {
+    const whole = inside && shareOf(inside[1], ingredients);
+    if (whole) {
       const at = end + inside[0].indexOf('(') + 1;
       edits.push({ start: at, end: at + inside[1].length, text: scaleLine(inside[1], factor) });
     }
     const lead = step.slice(from, start);
     const m = [...lead.matchAll(AMOUNT)].filter((x) => !/[\p{L}\d/.]$/u.test(lead.slice(0, x.index))).find((x) => /^\.?\s*(?:\([^)]*\)\s*)?(?:[\p{L}'’-]+\s+){0,4}$/u.test(lead.slice(x.index + x[0].length)));
+    // "curry leaves (or 1 bay leaf)", when the list says "(or 1 bay leaf)" too
+    const aside = /^[^.;()]{0,20}\(([^()]*)\)/.exec(step.slice(end));
+    const [part] = aside && !whole ? aside[1].matchAll(AMOUNT) : [];
+    const word = part && /^\s*[\p{L}]*/u.exec(aside[1].slice(part.index + part[0].length))[0];
+    if (part && /^(?:or|about)?\s*$/i.test(aside[1].slice(0, part.index)) && ingredients.some((x) => x.text.replace(/^[^(]*/, '').includes(part[0] + word))) {
+      const begin = end + aside[0].indexOf('(') + 1 + part.index;
+      edits.push({ start: begin, end: begin + part[0].length, text: scaleLine(part[0], factor) });
+    }
     const at = from;
     from = end;
     if (!m) continue;
@@ -203,6 +212,11 @@ export function scaleStep(step, mentions, factor) {
     const begin = sum ? sum.index : m.index;
     const share = shareOf(lead.slice(begin, m.index + m[0].length), ingredients);
     // A small part of the whole, or one for "each", is likely per piece and stays the same however many you make.
+    // "the juice of 1 lime" out of 2
+    if (!share && /juice of\s*$/i.test(lead.slice(0, m.index)) && ingredients.some((x) => measure(x.text)?.kind === 'count' && measure(x.text).amount >= measure(m[0])?.amount)) {
+      edits.push({ start: at + m.index, end: start, text: scaleLine(lead.slice(m.index), factor) });
+      continue;
+    }
     if (!share || (share < 1 && (share < 0.24 && !/divided|remaining/i.test(gap + ingredients.map((x) => x.text).join()) || /\b(?:each|every|per|apiece|at a time)\b/i.test(sentence)))) continue;
     edits.push({ start: at + begin, end: start, text: scaleLine(lead.slice(begin), factor) });
   }

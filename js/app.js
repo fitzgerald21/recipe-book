@@ -295,7 +295,7 @@ async function viewRecipe(id) {
         ${SCALES.map((n) => `<button data-scale="${n}" aria-pressed="${n === factor}">${scaleLabel(n)}</button>`).join('')}
         <button data-scale="other" aria-pressed="${custom}" aria-label="Other size">${custom ? scaleLabel(factor) : '…'}</button>
       </div>
-      ${factor === 1 ? '' : `<p class="notice scale-note">Showing ${scaleLabel(factor)} the recipe. In the steps, only amounts in <strong class="scaled">bold</strong> were changed. Times, temperatures and pan sizes are for the original.</p>`}` : ''}
+      ${factor === 1 ? '' : `<p class="notice scale-note">Showing ${scaleLabel(factor)} the recipe. In the steps, only amounts in <strong class="scaled">bold</strong> were changed. Times, temperatures, pan sizes and how many pieces to divide into are for the original.</p>`}` : ''}
       ${r.ingredients?.length ? groupsHtml(r.ingredients, 'ingredients', factor) : '<p class="muted">None listed.</p>'}
 
       <h2 class="section">Steps</h2>

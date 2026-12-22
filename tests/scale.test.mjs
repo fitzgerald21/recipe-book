@@ -28,6 +28,7 @@ line('1 large egg white', 2, '2 large egg whites');
 line('4 to 5 curry leaves (or 1 bay leaf)', 2, '8 to 10 curry leaves (or 2 bay leaves)');
 line('1 heaping tablespoon chipotle paste', 2, '2 heaping tablespoons chipotle paste');
 line('1/2 of a small onion', 2, '1 small onion');
+line('1 small white onion, diced', 2, '2 small white onions, diced');
 line('juice of 2 limes', 2, 'juice of 4 limes');
 line('One onion, diced', 2, '2 onions, diced');
 line('2.5 kg / 5 lb pork belly', 2, '5 kg / 10 lb pork belly');
@@ -57,6 +58,9 @@ step(['1/2 cup butter, divided', '2 tsp salt'], 'Melt 2 tablespoons butter for 5
 step(['2 tablespoons soy sauce'], 'Add the soy sauce (2 tablespoons).', 2, 'Add the soy sauce (1/4 cup).');
 step(['6 eggs'], 'Beat 6 eggs in a 9x13 pan.', 2, 'Beat 12 eggs in a 9x13 pan.');
 step(['1/2 cup + 1 Tablespoon condensed milk'], 'Warm 1/2 cup + 1 Tablespoon condensed milk.', 2, 'Warm 1 cup + 2 Tablespoons condensed milk.');
+step(['2 limes'], 'Add the juice of 1 lime.', 2, 'Add the juice of 2 lime.');
+step(['4 to 5 curry leaves (or 1 bay leaf)'], 'Add 4 to 5 curry leaves (or 1 bay leaf).', 2, 'Add 8 to 10 curry leaves (or 2 bay leaf).');
+step(['1/2 cup (1 medium) tomatoes'], 'Chop 1/2 cup tomatoes (1 medium, deseeded).', 2, 'Chop 1 cup tomatoes (2 medium, deseeded).');
 // All of it scales even next to "each"; a bit for each piece doesn't.
 step(['1 cup flour'], 'Sift 1 cup flour, folding between each addition.', 2, 'Sift 2 cups flour, folding between each addition.');
 step(['3 cups shredded cheese'], 'Sprinkle with 1/3 cup cheese and roll up.', 2, 'Sprinkle with 1/3 cup cheese and roll up.');
