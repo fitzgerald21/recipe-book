@@ -25,6 +25,12 @@ Rules:
 - One ingredient per item, quantity first ("2 cups all-purpose flour").
 - Steps: short, clear, one action or closely related actions per step. Keep temperatures and times in the step text. Do not number them.
 - If ingredients or steps are split into parts (e.g. "Cake" and "Frosting"), use one group per part. Otherwise use a single group with group "".
+- Order ingredients by when the steps first use them, even if the source lists them differently. Write the steps first, then walk through them in order to build the ingredient list.
+  - An ingredient used in several steps goes where it is first used; keep it as one item unless the source lists it separately.
+  - When a step uses several at once, follow the order that step names them. If it does not name them ("mix the dry ingredients"), keep the source order for those.
+  - With groups, put the groups in the order they are made and order the ingredients inside each group the same way.
+  - Never drop an ingredient: any that no step mentions go at the end of their group.
+  - If the source has no steps, keep the source order.
 - Put tips, substitutions, storage info and anything useful that is not a step into notes. Skip life stories, ads and comments.
 - Times as short text like "15 min" or "1 hr 20 min"; empty string if not given. Servings as short text like "12 cookies" or "4 servings"; empty string if not given.
 - description: one short sentence about the dish (empty string if nothing to go on).
@@ -45,8 +51,8 @@ Reply with ONLY a JSON object, no markdown fences, in exactly this shape:
   "prepTime": "",
   "cookTime": "",
   "totalTime": "",
-  "ingredients": [{"group": "", "items": [""]}],
   "steps": [{"group": "", "items": [""]}],
+  "ingredients": [{"group": "", "items": [""]}],
   "notes": [""],
   "tags": [""]
 }`;
