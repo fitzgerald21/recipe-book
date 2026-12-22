@@ -24,7 +24,8 @@ Rules:
 - Fix obvious typos and OCR/handwriting mistakes. Write fractions like 1/2, 1 1/2.
 - One ingredient per item, quantity first ("2 cups all-purpose flour").
 - Steps: short, clear, one action or closely related actions per step. Keep temperatures and times in the step text. Do not number them.
-- If ingredients or steps are split into parts (e.g. "Cake" and "Frosting"), use one group per part. Otherwise use a single group with group "".
+- In the steps, call each ingredient what the ingredient list calls it. When the source lumps several together ("the dry ingredients", "the spices", "all the sauce ingredients", "the remaining ingredients"), name them instead.
+- If ingredients or steps are split into parts (e.g. "Cake" and "Frosting"), use one group per part. Give a part the same group name in both lists. Otherwise use a single group with group "".
 - Order ingredients by when the steps first use them, even if the source lists them differently. Write the steps first, then walk through them in order to build the ingredient list.
   - An ingredient used in several steps goes where it is first used; keep it as one item unless the source lists it separately.
   - When a step uses several at once, follow the order that step names them. If it does not name them ("mix the dry ingredients"), keep the source order for those.

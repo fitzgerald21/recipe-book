@@ -201,7 +201,7 @@ function stepHtml(text, mentions) {
   let at = 0;
   let html = '';
   for (const { start, end, ingredients } of mentions) {
-    const note = ingredients.map((x) => (ingredients.length > 1 && x.group ? `${x.text} (${x.group})` : x.text)).join('\n');
+    const note = ingredients.map((x) => (ingredients.some((y) => y.group !== x.group) && x.group ? `${x.text} (${x.group})` : x.text)).join('\n');
     html += `${esc(text.slice(at, start))}<span class="mention" role="button" tabindex="0" data-note="${esc(note)}">${esc(text.slice(start, end))}</span>`;
     at = end;
   }
@@ -220,11 +220,12 @@ function showNote(mention) {
   const at = mention.getClientRects()[0];
   const left = Math.min(Math.max(at.left + at.width / 2 - el.offsetWidth / 2, 8), document.documentElement.clientWidth - el.offsetWidth - 8);
   const above = at.top - el.offsetHeight - 8;
-  const top = above > 60 ? above : mention.getBoundingClientRect().bottom + 8; // 60: clear of the title bar
+  const top = above > 60 ? above : Math.min(mention.getBoundingClientRect().bottom + 8, window.innerHeight - el.offsetHeight - 8); // 60: clear of the title bar
   el.style.left = `${left}px`;
   el.style.top = `${top}px`;
   mention.classList.add('open');
-  const timer = setTimeout(() => hideNote(), 2500);
+  const lines = mention.dataset.note.split('\n').length;
+  const timer = setTimeout(() => hideNote(), 2000 + 500 * lines); // longer for a list
   const events = ['pointerdown', 'scroll', 'hashchange'];
   const hide = () => {
     clearTimeout(timer);

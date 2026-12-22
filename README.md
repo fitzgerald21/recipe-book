@@ -44,7 +44,7 @@ Plain HTML/CSS/JS with no build step. GitHub Pages serves the repo root.
 - `js/app.js`: screens and navigation
 - `js/ai.js`: prompt and provider calls
 - `js/importers.js`: link fetching (via public reader proxies) and photo resizing
-- `js/mentions.js`: finds ingredients mentioned in the steps (tap one to see its amount)
+- `js/mentions.js`: finds ingredients mentioned in the steps (tap one to see its amount). Check changes with `node tests/mentions.test.mjs`
 - `js/store.js`: storage interface (and the old on-device adapter)
 - `js/firebase-store.js`: Google sign-in and the Firestore adapter
 - `js/firebase-config.js`: Firebase web app config
