@@ -4,6 +4,7 @@ import { PROVIDERS } from './defaults.js';
 import { getSettings, saveSettings } from './settings.js';
 import { convertRecipe, testProvider } from './ai.js';
 import { mentionFinder } from './mentions.js';
+import { scaleLine, scaleServings, scaleStep, formatNumber } from './scale.js';
 import { fetchRecipePage, resizeImage, fileToDataUrl, makeThumbnail, fileToText } from './importers.js';
 
 const app = document.getElementById('app');
@@ -196,12 +197,22 @@ async function viewCategory(id) {
     <a class="fab" href="#/add${cat ? `?cat=${esc(cat.id)}` : ''}" aria-label="Add recipe">＋</a>`;
 }
 
-/** Step text with each ingredient it mentions made tappable. */
-function stepHtml(text, mentions) {
+/** Step text with each ingredient it mentions made tappable, and amounts scaled (in bold, so it's clear which were). */
+function stepHtml(text, mentions, factor = 1) {
   let at = 0;
   let html = '';
-  for (const { start, end, ingredients } of mentions) {
-    const note = ingredients.map((x) => (ingredients.some((y) => y.group !== x.group) && x.group ? `${x.text} (${x.group})` : x.text)).join('\n');
+  const parts = [...scaleStep(text, mentions, factor).map((x) => ({ ...x, amount: true })), ...mentions].sort((a, b) => a.start - b.start);
+  for (const { start, end, ingredients, amount, text: scaled } of parts) {
+    if (amount) {
+      const gap = /\s*$/.exec(scaled)[0];
+      html += `${esc(text.slice(at, start))}<strong class="scaled">${esc(scaled.trimEnd())}</strong>${gap}`;
+      at = end;
+      continue;
+    }
+    const note = ingredients.map((x) => {
+      const line = scaleLine(x.text, factor);
+      return ingredients.some((y) => y.group !== x.group) && x.group ? `${line} (${x.group})` : line;
+    }).join('\n');
     html += `${esc(text.slice(at, start))}<span class="mention" role="button" tabindex="0" data-note="${esc(note)}">${esc(text.slice(start, end))}</span>`;
     at = end;
   }
@@ -238,21 +249,28 @@ function showNote(mention) {
   hideNote = hide;
 }
 
-function groupsHtml(groups, kind, findMentions = () => []) {
+function groupsHtml(groups, kind, factor = 1, findMentions = () => []) {
   let n = 0;
   return groups.map((g) => `
     ${g.group ? `<h3 class="group">${esc(g.group)}</h3>` : ''}
     ${kind === 'ingredients'
-      ? `<ul class="ingredients">${g.items.map((it) => `<li><label><input type="checkbox"><span>${esc(it)}</span></label></li>`).join('')}</ul>`
-      : `<ol class="steps">${g.items.map((it) => `<li data-n="${++n}">${stepHtml(it, findMentions(it, g.group))}</li>`).join('')}</ol>`}
+      ? `<ul class="ingredients">${g.items.map((it) => `<li><label><input type="checkbox"><span>${esc(scaleLine(it, factor))}</span></label></li>`).join('')}</ul>`
+      : `<ol class="steps">${g.items.map((it) => `<li data-n="${++n}">${stepHtml(it, findMentions(it, g.group), factor)}</li>`).join('')}</ol>`}
   `).join('');
 }
+
+// How much of each recipe to show, kept until the app is closed so a reload mid-cooking doesn't lose it.
+const SCALES = [0.5, 1, 1.5, 2, 3];
+const scaleOf = (id) => Number(sessionStorage.getItem(`scale.${id}`)) || 1;
+const scaleLabel = (n) => ({ 0.5: '½', 1.5: '1½' }[n] || formatNumber(n)) + '×';
 
 async function viewRecipe(id) {
   const [r, cats] = await Promise.all([store.getRecipe(id), store.listCategories()]);
   if (!r) { location.hash = '#/'; return; }
   const cat = categoryTree(cats).find((c) => c.id === r.categoryId);
-  const times = [['Prep', r.prepTime], ['Cook', r.cookTime], ['Total', r.totalTime], ['Makes', r.servings]].filter(([, v]) => v);
+  const times = [['Prep', r.prepTime], ['Cook', r.cookTime], ['Total', r.totalTime], ['Makes', scaleServings(r.servings, scaleOf(id))]].filter(([, v]) => v);
+  const factor = scaleOf(id);
+  const custom = !SCALES.includes(factor);
 
   app.innerHTML = `
     ${header({ title: '', back: cat ? `#/category/${cat.id}` : '#/', right: `<a class="bar-btn" href="#/edit/${esc(r.id)}">Edit</a>` })}
@@ -273,10 +291,15 @@ async function viewRecipe(id) {
       </div>
 
       <h2 class="section">Ingredients</h2>
-      ${r.ingredients?.length ? groupsHtml(r.ingredients, 'ingredients') : '<p class="muted">None listed.</p>'}
+      ${r.ingredients?.length ? `<div class="scale" role="group" aria-label="Recipe size">
+        ${SCALES.map((n) => `<button data-scale="${n}" aria-pressed="${n === factor}">${scaleLabel(n)}</button>`).join('')}
+        <button data-scale="other" aria-pressed="${custom}" aria-label="Other size">${custom ? scaleLabel(factor) : '…'}</button>
+      </div>
+      ${factor === 1 ? '' : `<p class="notice scale-note">Showing ${scaleLabel(factor)} the recipe. In the steps, only amounts in <strong class="scaled">bold</strong> were changed. Times, temperatures and pan sizes are for the original.</p>`}` : ''}
+      ${r.ingredients?.length ? groupsHtml(r.ingredients, 'ingredients', factor) : '<p class="muted">None listed.</p>'}
 
       <h2 class="section">Steps</h2>
-      ${r.steps?.length ? groupsHtml(r.steps, 'steps', mentionFinder(r.ingredients)) : '<p class="muted">None listed.</p>'}
+      ${r.steps?.length ? groupsHtml(r.steps, 'steps', factor, mentionFinder(r.ingredients)) : '<p class="muted">None listed.</p>'}
 
       ${r.notes?.length ? `<h2 class="section">Notes</h2><ul class="notes">${r.notes.map((n) => `<li>${esc(n)}</li>`).join('')}</ul>` : ''}
 
@@ -290,6 +313,26 @@ async function viewRecipe(id) {
     m.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); showNote(m); } });
   });
   $$('.steps li').forEach((li) => li.addEventListener('click', () => li.classList.toggle('done')));
+  $$('[data-scale]').forEach((b) => b.addEventListener('click', async () => {
+    let to = Number(b.dataset.scale);
+    if (b.dataset.scale === 'other') {
+      const typed = prompt('How many times the recipe? For example 4, 0.75 or 2/3', custom ? formatNumber(factor) : '');
+      if (typed === null) return;
+      const [top, bottom = 1] = typed.replace(',', '.').split('/').map(Number);
+      to = top / bottom;
+      if (!(to >= 0.1 && to <= 50)) { toast('Enter a number like 4 or 2/3'); return; }
+    }
+    sessionStorage.setItem(`scale.${id}`, to);
+    // Same page, new amounts: keep the ticks, finished steps and scroll position.
+    const ticks = $$('.ingredients input').map((x) => x.checked);
+    const done = $$('.steps li').map((x) => x.classList.contains('done'));
+    const y = window.scrollY;
+    hideNote();
+    await viewRecipe(id);
+    $$('.ingredients input').forEach((x, i) => { x.checked = ticks[i]; });
+    $$('.steps li').forEach((x, i) => x.classList.toggle('done', done[i]));
+    window.scrollTo(0, y);
+  }));
   $('.recipe').addEventListener('click', async (e) => {
     const act = e.target.closest('[data-act]')?.dataset.act;
     if (!act) return;
@@ -299,7 +342,7 @@ async function viewRecipe(id) {
       if (to !== undefined) { await store.saveRecipe({ ...r, categoryId: to }); toast('Moved'); viewRecipe(id); }
     }
     if (act === 'awake') { await toggleWakeLock(); viewRecipe(id); }
-    if (act === 'share') navigator.share({ title: r.title, text: recipeAsText(r) }).catch(() => {});
+    if (act === 'share') navigator.share({ title: r.title, text: recipeAsText(r, factor) }).catch(() => {});
     if (act === 'delete' && confirm(`Delete "${r.title}"?`)) {
       await store.deleteRecipe(id);
       location.hash = cat ? `#/category/${cat.id}` : '#/';
@@ -316,7 +359,17 @@ async function toggleWakeLock() {
   } catch { toast('Could not keep the screen on'); }
 }
 
-function recipeAsText(r) {
+function recipeAsText(original, factor = 1) {
+  const find = mentionFinder(original.ingredients);
+  const step = (text, group) => scaleStep(text, find(text, group), factor)
+    .reduceRight((s, x) => s.slice(0, x.start) + x.text + s.slice(x.end), text);
+  const r = factor === 1 ? original : {
+    ...original,
+    title: `${original.title} (${scaleLabel(factor)})`,
+    servings: scaleServings(original.servings, factor),
+    ingredients: (original.ingredients || []).map((g) => ({ ...g, items: g.items.map((x) => scaleLine(x, factor)) })),
+    steps: (original.steps || []).map((g) => ({ ...g, items: g.items.map((x) => step(x, g.group)) })),
+  };
   const groups = (gs, numbered) => gs.map((g) => `${g.group ? `${g.group}:\n` : ''}${g.items.map((x, i) => (numbered ? `${i + 1}. ` : '• ') + x).join('\n')}`).join('\n\n');
   return [
     r.title,
