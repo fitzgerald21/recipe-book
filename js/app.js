@@ -432,6 +432,86 @@ function textToGroups(text) {
   return groups.filter((g) => g.items.length);
 }
 
+/**
+ * Lets the lines of a groups textarea be dragged into a new order. `list` stands in for the textarea
+ * while it is open; every move is written back to the textarea, so saving works either way.
+ */
+function setupReorder(btn, textarea, list) {
+  const row = (line) => {
+    const li = document.createElement('li');
+    li.dataset.line = line;
+    const heading = /^#+\s*(.+)$/.exec(line);
+    if (heading) {
+      li.className = 'heading';
+      li.textContent = heading[1];
+    } else {
+      li.innerHTML = `<span>${esc(line)}</span><button type="button" class="handle" aria-label="Move ${esc(line)}. Drag, or use the up and down arrow keys.">≡</button>`;
+    }
+    return li;
+  };
+  const sync = () => {
+    textarea.value = [...list.children]
+      .map((li, i) => (i && li.classList.contains('heading') ? '\n' : '') + li.dataset.line).join('\n');
+  };
+  // Moves the neighbour rather than the row itself: taking a row out of the page mid-drag would end the touch.
+  const moveUp = (li) => { if (li.previousElementSibling) { li.after(li.previousElementSibling); sync(); } };
+  const moveDown = (li) => { if (li.nextElementSibling) { li.before(li.nextElementSibling); sync(); } };
+
+  btn.addEventListener('click', () => {
+    const open = list.hidden;
+    if (open) {
+      const lines = textarea.value.split('\n').map((s) => s.trim()).filter(Boolean);
+      if (lines.length < 2) { toast('Add at least two ingredients first'); return; }
+      list.replaceChildren(...lines.map(row));
+    }
+    list.hidden = !open;
+    textarea.hidden = open;
+    btn.textContent = open ? 'Done' : '↕ Reorder';
+  });
+
+  list.addEventListener('keydown', (e) => {
+    const li = e.target.closest('.handle')?.parentElement;
+    if (!li || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown')) return;
+    e.preventDefault();
+    if (e.key === 'ArrowUp') moveUp(li); else moveDown(li);
+  });
+
+  list.addEventListener('pointerdown', (e) => {
+    const handle = e.target.closest('.handle');
+    if (!handle || !e.isPrimary || e.button) return;
+    const li = handle.parentElement;
+    let y = e.clientY;
+    let frame;
+    handle.setPointerCapture(e.pointerId);
+    li.classList.add('dragging');
+    const middle = (el) => { const b = el.getBoundingClientRect(); return b.top + b.height / 2; };
+    const place = () => {
+      while (li.previousElementSibling && y < middle(li.previousElementSibling)) moveUp(li);
+      while (li.nextElementSibling && y > middle(li.nextElementSibling)) moveDown(li);
+    };
+    // Scrolls when held near the top or bottom of the screen, for lists longer than it.
+    const tick = () => {
+      const box = list.getBoundingClientRect();
+      if (y < 110 && box.top < 110) window.scrollBy(0, -8);
+      else if (y > window.innerHeight - 90 && box.bottom > window.innerHeight - 90) window.scrollBy(0, 8);
+      place();
+      frame = requestAnimationFrame(tick);
+    };
+    const onMove = (ev) => { if (ev.pointerId === e.pointerId) y = ev.clientY; };
+    const end = (ev) => {
+      if (ev.pointerId !== e.pointerId) return;
+      cancelAnimationFrame(frame);
+      if (ev.type === 'pointerup') { y = ev.clientY; place(); }
+      li.classList.remove('dragging');
+      handle.removeEventListener('pointermove', onMove);
+      for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) handle.removeEventListener(t, end);
+    };
+    handle.addEventListener('pointermove', onMove);
+    for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) handle.addEventListener(t, end);
+    frame = requestAnimationFrame(tick);
+  });
+}
+
 async function viewEdit(id) {
   const cats = categoryTree(await store.listCategories());
   let r;
@@ -474,8 +554,12 @@ async function viewEdit(id) {
         <div><label class="field-label">Total time</label><input id="f-total" value="${esc(r.totalTime || '')}" placeholder="45 min"></div>
       </div>
 
-      <label class="field-label">Ingredients <span class="muted">one per line · start a line with ## for a section</span></label>
+      <div class="label-row">
+        <label class="field-label" for="f-ing">Ingredients <span class="muted">one per line · start a line with ## for a section</span></label>
+        <button type="button" class="btn secondary small" id="reorder-ing">↕ Reorder</button>
+      </div>
       <textarea id="f-ing" rows="10">${esc(groupsToText(r.ingredients))}</textarea>
+      <ul class="reorder" id="ing-order" hidden></ul>
 
       <label class="field-label">Steps <span class="muted">one per line · ## for a section</span></label>
       <textarea id="f-steps" rows="10">${esc(groupsToText(r.steps))}</textarea>
@@ -491,6 +575,8 @@ async function viewEdit(id) {
 
       <button class="btn primary block" id="save2">Save recipe</button>
     </main>`;
+
+  setupReorder($('#reorder-ing'), $('#f-ing'), $('#ing-order'));
 
   $('#f-image').addEventListener('change', async (e) => {
     const f = e.target.files[0];

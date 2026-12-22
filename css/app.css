@@ -157,6 +157,16 @@ a { color: var(--accent); text-decoration: none; }
 }
 textarea { resize: vertical; line-height: 1.4; }
 .field-label { display: block; font-size: 14px; font-weight: 600; margin: 16px 0 6px; }
+.label-row { display: flex; gap: 12px; align-items: flex-end; justify-content: space-between; margin: 16px 0 6px; }
+.label-row .field-label { margin: 0; }
+.btn.small { padding: 8px 12px; font-size: 14px; }
+.reorder { list-style: none; padding: 0; margin: 0; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+.reorder li { display: flex; align-items: center; justify-content: space-between; padding-left: 12px; }
+.reorder li + li { border-top: 0.5px solid var(--line); }
+.reorder li > span { min-width: 0; padding: 10px 0; overflow-wrap: anywhere; }
+.reorder .heading { padding: 10px 12px; font-weight: 700; background: var(--surface-2); }
+.reorder .dragging { background: var(--surface-2); box-shadow: inset 3px 0 0 var(--accent); }
+.reorder .handle { flex: none; width: 48px; height: 44px; border: 0; background: none; color: var(--muted); font-size: 24px; cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 .hint { color: var(--muted); font-size: 14px; margin: 6px 0; }
 .row { display: flex; gap: 8px; align-items: center; }
 .row > input { flex: 1; min-width: 0; }
